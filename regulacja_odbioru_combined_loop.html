@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Regulacja odbioru — loop kolażowy</title>
+<style>
+  :root{
+    --bg:#f6f4f1;
+    --paper:#efeae2;
+    --paper2:#e6e0d7;
+    --ink:#2f2c28;
+    --muted:#6a6762;
+    --line:rgba(47,44,40,.48);
+    --softline:rgba(47,44,40,.16);
+    --shadow:rgba(0,0,0,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;opacity:.18;
+    background:
+      radial-gradient(circle at 20% 30%, rgba(0,0,0,.03), transparent 24%),
+      radial-gradient(circle at 70% 55%, rgba(0,0,0,.025), transparent 28%),
+      radial-gradient(circle at 45% 80%, rgba(0,0,0,.02), transparent 26%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.08), rgba(255,255,255,.08) 1px, transparent 1px, transparent 4px);
+    mix-blend-mode:multiply;
+  }
+  .scrap{position:fixed;border:1px solid rgba(47,44,40,.07);background:rgba(232,228,222,.34);filter:blur(.2px);box-shadow:0 10px 22px rgba(0,0,0,.02);transform:rotate(var(--r));}
+  .scrap.s1{width:22vw;height:12vh;left:-4vw;top:10vh;--r:-7deg}
+  .scrap.s2{width:18vw;height:20vh;right:-5vw;top:24vh;--r:9deg}
+  .scrap.s3{width:26vw;height:14vh;left:12vw;bottom:-3vh;--r:4deg}
+  .scrap.s4{width:15vw;height:16vh;right:10vw;bottom:8vh;--r:-5deg}
+
+  #stage{position:fixed;inset:0}
+  .title{
+    position:fixed;left:50%;top:42px;transform:translateX(-50%);z-index:5;
+    font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:rgba(47,44,40,.7)
+  }
+  .subtitle{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:5;
+    font-size:12px;letter-spacing:.06em;color:rgba(106,103,98,.88)
+  }
+  .centerText{
+    position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;
+    width:min(980px, calc(100vw - 72px));text-align:center;pointer-events:none;
+    opacity:0;transition:opacity 1600ms ease;
+  }
+  .centerText.show{opacity:1}
+  .kicker{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:rgba(106,103,98,.82);margin-bottom:14px}
+  .big{font-size:clamp(28px,4.4vw,62px);line-height:1.14;letter-spacing:.015em;font-weight:400}
+  .small{margin-top:18px;font-size:15px;line-height:1.55;color:rgba(106,103,98,.95)}
+
+  canvas{display:block;width:100%;height:100%}
+
+  .stepCard{
+    position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;
+    width:min(860px, calc(100vw - 76px));padding:18px 20px 16px;border-radius:22px;
+    background:rgba(246,244,241,.62);backdrop-filter:blur(3px);border:1px solid rgba(189,183,174,.45);
+    box-shadow:0 18px 44px var(--shadow);opacity:0;transition:opacity 900ms ease;
+  }
+  .stepCard.show{opacity:1}
+  .stepHead{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:12px;letter-spacing:.05em;border-bottom:1px dashed rgba(189,183,174,.55);padding-bottom:10px}
+  .stepTitle{text-align:center;font-size:clamp(28px,4vw,54px);line-height:1.15;padding:22px 8px 8px}
+  .stepSub{text-align:center;color:var(--muted);font-size:15px;padding-bottom:10px}
+  .dots{display:flex;justify-content:center;gap:12px;padding:8px 0 2px}
+  .dot{width:12px;height:12px;border-radius:999px;border:1px solid rgba(189,183,174,.88);background:rgba(232,228,222,.65);transition:background 350ms ease, transform 350ms ease}
+  .dot.on{background:rgba(189,183,174,.92);transform:scale(1.08)}
+
+  .phrase{
+    position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;
+    width:min(980px, calc(100vw - 80px));text-align:center;pointer-events:none;
+    font-size:clamp(28px,4.2vw,58px);line-height:1.24;color:rgba(47,44,40,.84);
+    opacity:0;transition:opacity 2200ms linear;
+  }
+
+  .cornerNote{
+    position:fixed;left:28px;top:88px;z-index:4;font-size:12px;color:rgba(106,103,98,.82);
+    letter-spacing:.04em;opacity:0;transition:opacity 1200ms ease
+  }
+  .cornerNote.show{opacity:1}
+</style>
+</head>
+<body>
+  <div class="scrap s1"></div><div class="scrap s2"></div><div class="scrap s3"></div><div class="scrap s4"></div>
+  <div class="title">regulacja odbioru</div>
+  <div class="subtitle">loop / korytarz ciszy / oddech / pytanie / domknięcie</div>
+
+  <canvas id="stage"></canvas>
+
+  <div id="centerText" class="centerText">
+    <div class="kicker" id="kicker"></div>
+    <div class="big" id="big"></div>
+    <div class="small" id="small"></div>
+  </div>
+
+  <div id="stepCard" class="stepCard">
+    <div class="stepHead"><span>procedura</span><span id="stepCounter">krok 1 / 3</span></div>
+    <div class="stepTitle" id="stepTitle">zauważ</div>
+    <div class="stepSub" id="stepSub">to już za dużo naraz</div>
+    <div class="dots"><div class="dot" id="d1"></div><div class="dot" id="d2"></div><div class="dot" id="d3"></div></div>
+  </div>
+
+  <div id="phrase" class="phrase"></div>
+  <div id="cornerNote" class="cornerNote"></div>
+
+<script>
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const centerText = document.getElementById('centerText');
+const kicker = document.getElementById('kicker');
+const big = document.getElementById('big');
+const small = document.getElementById('small');
+const phrase = document.getElementById('phrase');
+const stepCard = document.getElementById('stepCard');
+const stepTitle = document.getElementById('stepTitle');
+const stepSub = document.getElementById('stepSub');
+const stepCounter = document.getElementById('stepCounter');
+const cornerNote = document.getElementById('cornerNote');
+const dots = [document.getElementById('d1'),document.getElementById('d2'),document.getElementById('d3')];
+
+let w=0,h=0,dpr=1;
+function resize(){
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  w = canvas.width = Math.floor(innerWidth*dpr);
+  h = canvas.height = Math.floor(innerHeight*dpr);
+  canvas.style.width = innerWidth+'px';
+  canvas.style.height = innerHeight+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener('resize', resize); resize();
+
+const cycle = 28000;
+const corridorEnd = 8000;
+const breathEnd = 15000;
+const questionEnd = 21000;
+
+function ease(t){return t<0?0:t>1?1:t*t*(3-2*t)}
+function lerp(a,b,t){return a+(b-a)*t}
+function clearUI(){
+  centerText.classList.remove('show');
+  phrase.style.opacity = 0;
+  stepCard.classList.remove('show');
+  cornerNote.classList.remove('show');
+}
+
+function setCenter(a,b,c){
+  kicker.textContent = a || '';
+  big.textContent = b || '';
+  small.textContent = c || '';
+}
+
+function drawPaper(){
+  const g = ctx.createLinearGradient(0,0,0,innerHeight);
+  g.addColorStop(0,'#f7f5f2');
+  g.addColorStop(1,'#f3efe8');
+  ctx.fillStyle = g; ctx.fillRect(0,0,innerWidth,innerHeight);
+}
+
+function drawCorridor(local){
+  const t = ease(local/8000);
+  const cx = innerWidth/2, cy = innerHeight/2 + 8;
+  const layers = 7;
+  for(let i=0;i<layers;i++){
+    const p = i/(layers-1);
+    const wobble = Math.sin((local/1200)+(i*.8))*8;
+    const rw = lerp(innerWidth*0.82, innerWidth*0.22, p) - t*innerWidth*0.12;
+    const rh = lerp(innerHeight*0.62, innerHeight*0.22, p) - t*innerHeight*0.10;
+    ctx.save();
+    ctx.translate(cx + wobble*0.18, cy);
+    ctx.rotate(((i%2===0?-1:1)*0.008) + Math.sin(local/2800+i)*0.0015);
+    ctx.strokeStyle = `rgba(47,44,40,${0.12 + (1-p)*0.22})`;
+    ctx.lineWidth = 1.1;
+    roundRect(ctx,-rw/2,-rh/2,rw,rh,22- p*8,false,true);
+    ctx.restore();
+  }
+  // central slit
+  const slit = lerp(140, 28, t);
+  ctx.fillStyle = 'rgba(47,44,40,.06)';
+  roundRect(ctx,cx-slit/2,cy-170,slit,340,18,true,false);
+
+  if(local>900 && local<7200){
+    const alpha = Math.min((local-900)/1200,1) * Math.min((7200-local)/1200,1);
+    cornerNote.textContent = 'regulator A / korytarz ciszy';
+    cornerNote.classList.add('show');
+    cornerNote.style.opacity = alpha;
+  } else cornerNote.classList.remove('show');
+
+  if(local>1200 && local<6800){
+    const alpha = Math.min((local-1200)/1200,1) * Math.min((6800-local)/1000,1);
+    setCenter('wejście','zwężaj wejścia','zostaw mniej. zwolnij. nie wszystko musi wejść naraz.');
+    centerText.classList.add('show');
+    centerText.style.opacity = alpha;
+  }
+}
+
+function drawBreath(local){
+  const t = (local-corridorEnd)/(breathEnd-corridorEnd);
+  const amp = 70 + Math.sin(t*Math.PI*4)*8;
+  const baseY = innerHeight/2 + 10;
+  const left = innerWidth*0.14;
+  const right = innerWidth*0.86;
+  // guide lines
+  ctx.strokeStyle = 'rgba(47,44,40,.08)';
+  ctx.lineWidth = 1;
+  for(let i=0;i<5;i++){
+    const yy = baseY + (i-2)*42;
+    ctx.beginPath(); ctx.moveTo(left,yy); ctx.lineTo(right,yy); ctx.stroke();
+  }
+  // breathing wave
+  ctx.beginPath();
+  for(let x=left;x<=right;x+=5){
+    const nx = (x-left)/(right-left);
+    const y = baseY + Math.sin(nx*Math.PI*2)*Math.sin(t*Math.PI*3.5)*amp*Math.exp(-Math.pow(nx-.5,2)*3.5);
+    if(x===left) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.strokeStyle = 'rgba(47,44,40,.5)';
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+  // pulse markers
+  for(let i=0;i<4;i++){
+    const x = lerp(left,right,(i+1)/5);
+    const phase = (t*4 + i*.22)%1;
+    const r = 8 + Math.sin(phase*Math.PI)*8;
+    ctx.beginPath(); ctx.arc(x,baseY,r,0,Math.PI*2);
+    ctx.strokeStyle = `rgba(47,44,40,${0.15 + (1-phase)*0.16})`;
+    ctx.stroke();
+  }
+
+  const alpha = Math.min((local-corridorEnd-400)/1000,1) * Math.min((breathEnd-local)/1100,1);
+  setCenter('tempo','dopasuj rytm','odbiór nie musi być szybki. może mieć oddech, pauzę i powrót.');
+  centerText.classList.add('show');
+  centerText.style.opacity = alpha;
+  cornerNote.textContent = 'tempo / oddech / fala';
+  cornerNote.classList.add('show');
+  cornerNote.style.opacity = alpha*.9;
+}
+
+function drawQuestion(local){
+  const alpha = Math.min((local-breathEnd+200)/1200,1) * Math.min((questionEnd-local)/1200,1);
+  phrase.textContent = 'czy to mnie uspokaja?\nczy to męczy moje oczy?\njak rejestruję to w ciele?';
+  phrase.style.whiteSpace = 'pre-line';
+  phrase.style.opacity = alpha;
+  cornerNote.textContent = 'odbiór / pytanie przed interpretacją';
+  cornerNote.classList.add('show');
+  cornerNote.style.opacity = alpha*.85;
+
+  // sparse points drifting apart
+  const count = 28;
+  for(let i=0;i<count;i++){
+    const p = i/(count-1);
+    const spread = ease((local-breathEnd)/6000);
+    const x = innerWidth/2 + (p-.5)*innerWidth*(0.22 + spread*.56);
+    const y = innerHeight/2 + Math.sin(p*9 + local/1100)*18 + Math.cos(p*3 + local/1300)*10;
+    const rr = 1.6 + (Math.sin(local/800+i)+1)*.6;
+    ctx.beginPath(); ctx.arc(x,y,rr,0,Math.PI*2);
+    ctx.fillStyle = 'rgba(47,44,40,.18)'; ctx.fill();
+  }
+}
+
+const steps = [
+  ['zauważ','to już za dużo naraz'],
+  ['ogranicz','zostaw tylko jeden sygnał'],
+  ['domknij','nie wracam / nie rozwijam']
+];
+
+function drawProcedure(local){
+  const p = local-questionEnd;
+  const total = cycle-questionEnd;
+  const alpha = Math.min(p/900,1) * Math.min((total-p)/1200,1);
+  stepCard.classList.add('show');
+  stepCard.style.opacity = alpha;
+  cornerNote.textContent = 'procedura 3 kroków / jedno domknięcie';
+  cornerNote.classList.add('show');
+  cornerNote.style.opacity = alpha*.85;
+
+  const index = Math.min(2, Math.floor((p/total)*3.15));
+  stepTitle.textContent = steps[index][0];
+  stepSub.textContent = steps[index][1];
+  stepCounter.textContent = `krok ${index+1} / 3`;
+  dots.forEach((d,i)=>d.classList.toggle('on', i<=index));
+
+  // faint diagram line under card
+  const y = innerHeight*0.74;
+  const x1 = innerWidth*0.2, x2 = innerWidth*0.8;
+  ctx.strokeStyle = 'rgba(47,44,40,.16)'; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.moveTo(x1,y); ctx.lineTo(x2,y); ctx.stroke();
+  for(let i=0;i<3;i++){
+    const x = lerp(x1,x2,i/2);
+    ctx.beginPath(); ctx.arc(x,y,10 + (index===i?2:0),0,Math.PI*2);
+    ctx.fillStyle = i<=index ? 'rgba(189,183,174,.72)' : 'rgba(232,228,222,.72)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(47,44,40,.22)';
+    ctx.stroke();
+  }
+}
+
+function roundRect(ctx,x,y,w,h,r,fill,stroke){
+  const rr = Math.min(r, w/2, h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+rr,y);
+  ctx.arcTo(x+w,y,x+w,y+h,rr);
+  ctx.arcTo(x+w,y+h,x,y+h,rr);
+  ctx.arcTo(x,y+h,x,y,rr);
+  ctx.arcTo(x,y,x+w,y,rr);
+  ctx.closePath();
+  if(fill) ctx.fill();
+  if(stroke) ctx.stroke();
+}
+
+function frame(now){
+  const local = now % cycle;
+  clearUI();
+  drawPaper();
+
+  if(local < corridorEnd) drawCorridor(local);
+  else if(local < breathEnd) drawBreath(local);
+  else if(local < questionEnd) drawQuestion(local);
+  else drawProcedure(local);
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
